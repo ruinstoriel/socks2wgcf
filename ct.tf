@@ -243,6 +243,43 @@ resource "null_resource" "configure_wireguard" {
   }
 }
 
+# ========== Nftables Configuration ==========
+resource "null_resource" "configure_nftables" {
+  for_each = local.enabled_vms
+
+  # Ensure packages are installed first
+  depends_on = [null_resource.install_packages]
+
+  triggers = {
+    vm_id       = proxmox_vm_qemu.vm[each.key].id
+    config_hash = filemd5("${path.module}/demo.nft")
+  }
+
+  connection {
+    type        = "ssh"
+    user        = var.ci_user
+    password    = var.ci_password
+    private_key = file(replace(var.ssh_public_key_path, ".pub", ""))
+    host        = proxmox_vm_qemu.vm[each.key].default_ipv4_address
+    timeout     = "5m"
+  }
+
+  # Upload configuration
+  provisioner "file" {
+    source      = "${path.module}/demo.nft"
+    destination = "/etc/nftables.conf"
+  }
+
+  # Restart service
+  provisioner "remote-exec" {
+    inline = [
+      "echo 'Restarting nftables...'",
+      "sudo systemctl restart nftables",
+      "sudo systemctl status nftables --no-pager"
+    ]
+  }
+}
+
 # ========== Outputs ==========
 output "vms" {
   description = "Deployed VMs Information"
