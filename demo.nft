@@ -1,0 +1,26 @@
+#!/usr/sbin/nft -f
+
+flush ruleset
+
+table inet filter {
+    chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+
+        ip saddr 192.168.4.1 meta nftrace set 1
+        tcp dport 1080 ct mark set 3
+    }
+    chain input {
+        type filter hook input priority mangle; policy accept;
+        ip saddr 192.168.4.1 meta nftrace set 1
+    }
+    chain output {
+        type route hook output priority mangle; policy accept;
+        ct mark 3 meta nftrace set 1 accept
+        ip daddr != 192.168.4.1 meta skuid nobody meta mark set 51820 meta nftrace set 1
+    }
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        ip daddr 192.168.4.1 meta nftrace set 1
+        oifname "wgcf" meta nftrace set 1 masquerade
+    }
+}
