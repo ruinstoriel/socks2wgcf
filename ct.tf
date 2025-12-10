@@ -21,7 +21,10 @@ resource "null_resource" "ensure_template" {
     host        = var.pve_host
     private_key = file(replace(var.ssh_public_key_path, ".pub", ""))
   }
-
+  provisioner "file" {
+    source      = "${path.module}/vendor_data_agent.yaml"
+    destination = "/var/lib/vz/snippets/vendor_data_agent.yaml"
+  }
   provisioner "remote-exec" {
     inline = [
       # Check if template exists by name or ID
